@@ -53,8 +53,9 @@ function applyShotScene(name) {
   const plane = state.plane;
   state.screen = "flying";
   if (name === "cover") {
-    Object.assign(plane, { x: 250, y: 212, z: 30, heading: -0.7, pitch: 0.04, roll: -0.15, speed: 57, throttle: 0.68, fuel: 86, hull: 100 });
-    state.round.score = 0;
+    Object.assign(plane, { x: 96, y: 202, z: -38, heading: -0.4, pitch: 0.05, roll: -0.46, speed: 57, throttle: 0.68, fuel: 86, hull: 100 });
+    state.round.score = 300;
+    state.round.elapsed = 41;
     state.round.message = "";
     state.round.messageUntil = 9999;
     state.time = 12.4;

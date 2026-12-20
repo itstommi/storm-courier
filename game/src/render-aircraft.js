@@ -1,10 +1,10 @@
-// The courier plane from the chase camera: a twin-engine island hopper
-// seen from BEHIND and slightly above, flying away from the viewer toward
-// the horizon. The fuselage axis is foreshortened — the tail, stabiliser
-// and rear cargo door are big and low in the frame, the nose is small and
-// high, the wing spans horizontally with a thin chord, and both wing
-// propellers face the camera as spinning discs. In cockpit view the same
-// file draws the dashboard with both prop discs at the edges of the glass.
+// The courier jet from the chase camera: a modern twin-engine business
+// jet seen from BEHIND and slightly above, flying away from the viewer
+// toward the horizon. KLM-style bright-blue fuselage with white belly and accents foreshortened — tail and
+// swept stabiliser big and low, nose small and high, low swept wing
+// with upturned winglets, two jet nacelles slung under the wing with
+// glowing exhaust nozzles facing the camera. In cockpit view the same
+// file draws a modern glass dashboard and the long nose ahead.
 
 export function drawAircraft(ctx, width, height, state) {
   if (state.camMode === "cockpit") {
@@ -15,504 +15,392 @@ export function drawAircraft(ctx, width, height, state) {
   const cx = width / 2;
   const cy = height * 0.675 + plane.pitch * -height * 0.1;
   const bank = plane.roll * 0.85;
-  const size = Math.min(width, height) * 0.315;
+  const size = Math.min(width, height) * 0.365;
+
+  drawJetExhaust(ctx, cx, cy, size, state);
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(bank);
-
-  // Far to near: the propellers sit at the FRONT of the nacelles, ahead
-  // of the wing's leading edge, so they are the farthest part of the
-  // plane and drawn first — the wing and nacelle bodies then occlude
-  // the lower arc of each disc, exactly as a rear camera would see it.
-  // Then the wing, the nacelles running back toward the viewer, the
-  // spinner tips peeking over the cowling fronts. The landing gear
-  // hangs under the wing, well ahead of the tail, so it comes next:
-  // the horizontal stabiliser is at the very back of the plane,
-  // BEHIND the gear struts and closest to this camera, so its blade
-  // is drawn after the gear and occludes the struts where they cross.
-  // The fuselage follows so the stabiliser roots tuck behind the tail
-  // cone and the gear brace ends disappear into the belly, then the
-  // fin over the rear fuselage and the crate slung below the tail.
-  drawWingPropeller(ctx, size, -1, time, plane.throttle);
-  drawWingPropeller(ctx, size, 1, time, plane.throttle);
-  drawNacelleFront(ctx, size, -1);
-  drawNacelleFront(ctx, size, 1);
-  drawWing(ctx, size, time);
-  drawNacelleRear(ctx, size, -1, state);
-  drawNacelleRear(ctx, size, 1, state);
-  drawSpinner(ctx, size, -1);
-  drawSpinner(ctx, size, 1);
-  drawLandingGear(ctx, size);
+  // Far to near: jet nacelles first — they sit tucked under the
+  // wing, so the wing drawn next naturally covers the top of each
+  // nacelle and only the nozzle below stays visible. Then gear
+  // (only at approach speed), swept stabiliser at the tail,
+  // fuselage over the roots, fin over the rear fuselage, cargo pod.
+  drawJetEngine(ctx, size, -1, plane.throttle, time);
+  drawJetEngine(ctx, size, 1, plane.throttle, time);
+  drawSweptWing(ctx, size, time);
+  // Main gear hangs BEHIND the wing (lower in frame, nearer the
+  // camera); the stabiliser at the tail then crosses in front of
+  // its struts. The small nose gear sits ahead of the wing and is
+  // drawn last so it stays visible in front of the wing root.
+  if (plane.speed < 42) drawMainGear(ctx, size);
   drawStabiliser(ctx, size);
   drawFuselage(ctx, size, state);
   drawFin(ctx, size, time);
-  if (plane.packageLoaded) drawSlungCrate(ctx, size, time);
+  if (plane.speed < 42) drawNoseGear(ctx, size);
+  if (plane.packageLoaded) drawCargoPod(ctx, size, time);
   drawNavLights(ctx, size, time);
   ctx.restore();
-
-  drawExhaustPuffs(ctx, cx, cy, size, state);
 }
 
-// High wing seen from behind: a long horizontal span with a thin chord
-// (leading edge far/high, trailing edge near/low), slight dihedral, a
-// shaded underside band and orange tips. Sun low on the left.
-function drawWing(ctx, size, time) {
-  const flex = Math.sin(time * 9) * size * 0.006;
+// Low swept wing from behind: root chord long, tips swept back toward
+// the camera (lower in frame) and ending in tall upturned winglets —
+// the silhouette cue that reads "modern jet" even at thumbnail size.
+function drawSweptWing(ctx, size, time) {
+  const flex = Math.sin(time * 7) * size * 0.005;
   for (const side of [-1, 1]) {
-    const tipX = side * size * 1.02;
-    const tipLeadY = -size * 0.2 + flex * side;
-    const tipTrailY = -size * 0.155 + flex * side;
-    // Thin underside sliver below the trailing edge — from behind the
-    // wing is one flat blade, not a surface.
-    ctx.beginPath();
-    ctx.moveTo(side * size * 0.05, -size * 0.1);
-    ctx.quadraticCurveTo(side * size * 0.55, -size * 0.13, tipX, tipTrailY);
-    ctx.lineTo(tipX, tipTrailY + size * 0.018);
-    ctx.quadraticCurveTo(side * size * 0.55, -size * 0.105, side * size * 0.05, -size * 0.078);
-    ctx.closePath();
-    ctx.fillStyle = side < 0 ? "#8a6a4c" : "#6b5138";
-    ctx.fill();
-
-    const gradient = ctx.createLinearGradient(0, -size * 0.22, 0, -size * 0.08);
+    const tipX = side * size * 1.14;
+    const tipY = size * 0.1 + flex * side;
+    const gradient = ctx.createLinearGradient(0, -size * 0.12, 0, size * 0.24);
     if (side < 0) {
-      gradient.addColorStop(0, "#fff3d9");
-      gradient.addColorStop(0.6, "#f0dcba");
-      gradient.addColorStop(1, "#c9a97e");
+      gradient.addColorStop(0, "#35b6e8");
+      gradient.addColorStop(0.55, "#1298d6");
+      gradient.addColorStop(1, "#075d8f");
     } else {
-      gradient.addColorStop(0, "#e6d3ae");
-      gradient.addColorStop(0.6, "#cdb28a");
-      gradient.addColorStop(1, "#9a7c5c");
+      gradient.addColorStop(0, "#1fa5dd");
+      gradient.addColorStop(0.55, "#0d84bd");
+      gradient.addColorStop(1, "#064e7a");
     }
-    // Flat blade: total chord ~0.05*size root to tip.
+    // Wing blade: leading edge sweeps from the root high/far down-back
+    // to the tip; trailing edge returns with a kink at the engine.
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.04, -size * 0.155);
-    ctx.quadraticCurveTo(side * size * 0.55, -size * 0.185, tipX, tipLeadY);
-    ctx.lineTo(tipX, tipTrailY);
-    ctx.quadraticCurveTo(side * size * 0.55, -size * 0.13, side * size * 0.05, -size * 0.105);
+    ctx.moveTo(side * size * 0.06, -size * 0.1);
+    ctx.quadraticCurveTo(side * size * 0.62, -size * 0.04, tipX, tipY - size * 0.035);
+    ctx.lineTo(tipX, tipY + size * 0.02);
+    ctx.quadraticCurveTo(side * size * 0.66, size * 0.13, side * size * 0.34, size * 0.17);
+    ctx.quadraticCurveTo(side * size * 0.16, size * 0.2, side * size * 0.07, size * 0.19);
     ctx.closePath();
     ctx.fillStyle = gradient;
     ctx.fill();
-    ctx.strokeStyle = "rgba(70, 44, 30, 0.5)";
+    ctx.strokeStyle = "rgba(28, 42, 56, 0.55)";
     ctx.lineWidth = 2;
     ctx.stroke();
-
-    // Orange tip cap.
+    // Dark graphite underside band along the trailing edge.
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.85, -size * 0.192 + flex * side);
-    ctx.lineTo(tipX, tipLeadY);
-    ctx.lineTo(tipX, tipTrailY);
-    ctx.lineTo(side * size * 0.85, -size * 0.148 + flex * side);
+    ctx.moveTo(side * size * 0.1, size * 0.155);
+    ctx.quadraticCurveTo(side * size * 0.62, size * 0.1, tipX, tipY + size * 0.012);
+    ctx.lineTo(tipX, tipY + size * 0.02);
+    ctx.quadraticCurveTo(side * size * 0.66, size * 0.13, side * size * 0.34, size * 0.17);
+    ctx.quadraticCurveTo(side * size * 0.18, size * 0.195, side * size * 0.1, size * 0.185);
     ctx.closePath();
-    ctx.fillStyle = side < 0 ? "#f07a35" : "#c95a2c";
+    ctx.fillStyle = side < 0 ? "rgba(240, 248, 252, 0.6)" : "rgba(38, 52, 66, 0.6)";
     ctx.fill();
-
-    // Aileron hinge line just ahead of the trailing edge.
-    ctx.strokeStyle = "rgba(90, 60, 40, 0.45)";
-    ctx.lineWidth = 1.6;
+    // White accent stripe sweeping to the tip.
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.3, -size * 0.122);
-    ctx.quadraticCurveTo(side * size * 0.6, -size * 0.138, side * size * 0.83, -size * 0.15 + flex * side);
-    ctx.stroke();
-    // Wing strut from mid-wing down to the lower fuselage.
+    ctx.moveTo(side * size * 0.3, size * 0.005);
+    ctx.quadraticCurveTo(side * size * 0.72, size * 0.035, side * size * 1.06, tipY - size * 0.018);
+    ctx.lineTo(side * size * 1.06, tipY + size * 0.008);
+    ctx.quadraticCurveTo(side * size * 0.7, size * 0.062, side * size * 0.3, size * 0.035);
+    ctx.closePath();
+    ctx.fillStyle = side < 0 ? "#ffffff" : "#e3f2fa";
+    ctx.fill();
+    // Panel lines: flap and aileron hinges.
+    ctx.strokeStyle = "rgba(40, 58, 74, 0.4)";
+    ctx.lineWidth = 1.5;
+    for (const [x0, y0, x1, y1] of [[0.24, 0.12, 0.58, 0.1], [0.66, 0.095, 1.0, 0.085]]) {
+      ctx.beginPath();
+      ctx.moveTo(side * size * x0, size * y0);
+      ctx.lineTo(side * size * x1, size * (y1 + flex * side / size));
+      ctx.stroke();
+    }
+    // Winglet: tall blade curving up from the tip, blue-white.
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.52, -size * 0.115);
-    ctx.lineTo(side * size * 0.14, size * 0.17);
-    ctx.strokeStyle = side < 0 ? "#a8845e" : "#7d6248";
-    ctx.lineWidth = size * 0.02;
-    ctx.lineCap = "round";
+    ctx.moveTo(tipX - side * size * 0.055, tipY + size * 0.015);
+    ctx.quadraticCurveTo(tipX + side * size * 0.01, tipY - size * 0.1, tipX + side * size * 0.035, tipY - size * 0.21);
+    ctx.quadraticCurveTo(tipX + side * size * 0.055, tipY - size * 0.1, tipX + side * size * 0.02, tipY + size * 0.02);
+    ctx.closePath();
+    const winglet = ctx.createLinearGradient(tipX, tipY - size * 0.21, tipX, tipY);
+    winglet.addColorStop(0, "#ffffff");
+    winglet.addColorStop(1, side < 0 ? "#0d84bd" : "#075d8f");
+    ctx.fillStyle = winglet;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(90, 44, 24, 0.55)";
     ctx.stroke();
   }
 }
 
-// Engine nacelle on each wing, seen from BEHIND: the camera only sees
-// the rear cross-section — a rounded oval hanging just below the wing's
-// trailing edge, exhaust stacks at its lower rear. The cowling running
-// forward to the propeller is almost invisible from here: only a short
-// narrow stub peeks ahead of the leading edge, drawn before the wing so
-// the wing blade occludes where it passes through. No vertical tube.
-function drawNacelleFront(ctx, size, side) {
-  const x = side * size * 0.48;
-  const gradient = ctx.createLinearGradient(x - size * 0.04, 0, x + size * 0.04, 0);
-  if (side < 0) {
-    gradient.addColorStop(0, "#c9a97e");
-    gradient.addColorStop(0.45, "#f7efdb");
-    gradient.addColorStop(1, "#b08d64");
-  } else {
-    gradient.addColorStop(0, "#a8845e");
-    gradient.addColorStop(0.45, "#e2cda6");
-    gradient.addColorStop(1, "#84684c");
-  }
-  // Short stub from the hub back to the wing; the wing blade drawn
-  // next covers its lower half.
+// Jet nacelle tucked under the wing, seen from behind: nothing
+// pokes out ahead of the leading edge — the wing, drawn after
+// this, covers the nacelle top, and the dark exhaust nozzle faces
+// the camera below the trailing edge with a hot glow core.
+function drawJetEngine(ctx, size, side, throttle, time) {
+  const x = side * size * 0.54;
+  const cy = size * 0.225;
+  const rx = size * 0.09;
+  const ry = size * 0.1;
+  // Short pylon from the wing underside to the nacelle top; its upper
+  // part is covered when the wing is drawn over it.
   ctx.beginPath();
-  ctx.moveTo(x - size * 0.03, -size * 0.235);
-  ctx.quadraticCurveTo(x - size * 0.045, -size * 0.19, x - size * 0.052, -size * 0.13);
-  ctx.lineTo(x + size * 0.052, -size * 0.13);
-  ctx.quadraticCurveTo(x + size * 0.045, -size * 0.19, x + size * 0.03, -size * 0.235);
-  ctx.quadraticCurveTo(x, -size * 0.252, x - size * 0.03, -size * 0.235);
+  ctx.moveTo(x - size * 0.026, size * 0.06);
+  ctx.lineTo(x + size * 0.03, size * 0.06);
+  ctx.lineTo(x + size * 0.042, cy - ry * 0.72);
+  ctx.lineTo(x - size * 0.04, cy - ry * 0.72);
   ctx.closePath();
-  ctx.fillStyle = gradient;
+  const pylon = ctx.createLinearGradient(x - size * 0.04, 0, x + size * 0.04, 0);
+  pylon.addColorStop(0, side < 0 ? "#5d7186" : "#42566a");
+  pylon.addColorStop(1, side < 0 ? "#33465c" : "#24364a");
+  ctx.fillStyle = pylon;
   ctx.fill();
-  ctx.strokeStyle = "rgba(70, 44, 30, 0.5)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(20, 32, 46, 0.65)";
+  ctx.lineWidth = 1.6;
   ctx.stroke();
-  // Dark intake mouth under the spinner at the far front end.
+  // White pylon leading-edge stripe.
   ctx.beginPath();
-  ctx.ellipse(x, -size * 0.212, size * 0.024, size * 0.013, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(46, 34, 32, 0.85)";
+  ctx.moveTo(x - size * 0.026, size * 0.06);
+  ctx.lineTo(x - size * 0.012, size * 0.06);
+  ctx.lineTo(x - size * 0.024, cy - ry * 0.72);
+  ctx.lineTo(x - size * 0.04, cy - ry * 0.72);
+  ctx.closePath();
+  ctx.fillStyle = side < 0 ? "#ffffff" : "#e3f2fa";
   ctx.fill();
-}
-
-function drawNacelleRear(ctx, size, side, state) {
-  const x = side * size * 0.48;
-  const cy = -size * 0.025;
-  const rx = size * 0.088;
-  const ry = size * 0.098;
-  // Rear cross-section: one rounded oval facing the camera, top tucked
-  // under the wing blade, sun shading left to right.
-  const gradient = ctx.createRadialGradient(
-    x - rx * 0.4, cy - ry * 0.45, rx * 0.15, x, cy, rx * 1.25,
-  );
+  // Soft shadow the pod casts on itself-side air/terrain below wing.
+  ctx.beginPath();
+  ctx.ellipse(x + size * 0.012, cy + ry * 1.04, rx * 0.92, ry * 0.2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(24, 36, 50, 0.28)";
+  ctx.fill();
+  // Nacelle body, pearl metallic with sun from the left.
+  const body = ctx.createRadialGradient(x - rx * 0.45, cy - ry * 0.5, rx * 0.12, x, cy, rx * 1.3);
   if (side < 0) {
-    gradient.addColorStop(0, "#fbf3df");
-    gradient.addColorStop(0.55, "#ecd9b4");
-    gradient.addColorStop(1, "#b08d64");
+    body.addColorStop(0, "#35b6e8");
+    body.addColorStop(0.55, "#1298d6");
+    body.addColorStop(1, "#075d8f");
   } else {
-    gradient.addColorStop(0, "#efdcba");
-    gradient.addColorStop(0.55, "#d8bf96");
-    gradient.addColorStop(1, "#84684c");
+    body.addColorStop(0, "#1fa5dd");
+    body.addColorStop(0.55, "#0d84bd");
+    body.addColorStop(1, "#064e7a");
   }
   ctx.beginPath();
   ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = body;
   ctx.fill();
-  ctx.strokeStyle = "rgba(70, 44, 30, 0.55)";
+  ctx.strokeStyle = "rgba(28, 42, 56, 0.6)";
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Teal cheatline band wrapping across the rear face.
+  // White cheatline wrapping the pod.
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = side < 0 ? "#1d93a1" : "#14616d";
-  ctx.fillRect(x - rx, cy - size * 0.012, rx * 2, size * 0.034);
-  // Soft shadow where the oval tucks under the wing.
-  ctx.fillStyle = "rgba(90, 60, 40, 0.28)";
-  ctx.fillRect(x - rx, cy - ry, rx * 2, size * 0.03);
+  ctx.fillStyle = side < 0 ? "#ffffff" : "#d9edf7";
+  ctx.fillRect(x - rx, cy - ry * 0.52, rx * 2, size * 0.026);
   ctx.restore();
-  // Panel ring on the rear face.
+  // Exhaust nozzle: dark ring, turbine disc, hot core.
   ctx.beginPath();
-  ctx.ellipse(x, cy + size * 0.008, rx * 0.68, ry * 0.66, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(90, 60, 40, 0.35)";
-  ctx.lineWidth = 1.5;
+  ctx.ellipse(x, cy + size * 0.012, rx * 0.66, ry * 0.66, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#141a21";
+  ctx.fill();
+  ctx.strokeStyle = "#3c4c5c";
+  ctx.lineWidth = size * 0.012;
   ctx.stroke();
-  // Exhaust stacks at the lower rear, pointing back/down at the camera.
-  ctx.strokeStyle = "rgba(74, 56, 40, 0.95)";
-  ctx.lineWidth = size * 0.017;
-  ctx.lineCap = "round";
-  for (let i = 0; i < 3; i++) {
-    const ex = x + side * size * (0.028 + i * 0.024);
+  const flicker = 0.9 + Math.sin(time * 31 + side * 2) * 0.1;
+  const glow = ctx.createRadialGradient(x, cy + size * 0.012, 1, x, cy + size * 0.012, rx * 0.55);
+  glow.addColorStop(0, `rgba(255, 236, 190, ${0.95 * flicker})`);
+  glow.addColorStop(0.35, `rgba(255, 150, 60, ${(0.35 + throttle * 0.55) * flicker})`);
+  glow.addColorStop(1, "rgba(200, 60, 30, 0)");
+  ctx.beginPath();
+  ctx.ellipse(x, cy + size * 0.012, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+  // Turbine blades hint.
+  ctx.strokeStyle = "rgba(20, 26, 33, 0.65)";
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + time * (2 + throttle * 9) * side;
     ctx.beginPath();
-    ctx.moveTo(ex, cy + size * 0.062);
-    ctx.lineTo(ex + side * size * 0.014, cy + size * 0.125);
+    ctx.moveTo(x, cy + size * 0.012);
+    ctx.lineTo(x + Math.cos(a) * rx * 0.5, cy + size * 0.012 + Math.sin(a) * ry * 0.5);
     ctx.stroke();
   }
-  if (state.plane.hull < 55) drawDamageScars(ctx, x, size);
 }
 
-// One propeller per wing, counter-rotating, at the FRONT tip of each
-// nacelle: the hub sits ahead of the leading edge and higher in the
-// frame than the wing, and the disc is a touch smaller than before
-// because it is farther from the camera. Drawn before the wing and
-// nacelles, so the lower arc of the disc and any blade swinging down
-// disappear behind the wing — the occlusion that puts the prop in
-// front. Blurred circle with a lit rim, three tapered blades with
-// yellow tips frozen at the spin angle.
-function drawWingPropeller(ctx, size, side, time, throttle) {
-  const hubX = side * size * 0.48;
-  const hubY = -size * 0.255;
-  const radius = size * 0.23;
-  ctx.beginPath();
-  ctx.ellipse(hubX, hubY, radius, radius * 0.97, 0, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(235, 228, 215, ${0.07 + throttle * 0.1})`;
-  ctx.fill();
-  ctx.strokeStyle = `rgba(255, 214, 160, ${0.35 + throttle * 0.35})`;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(hubX, hubY, radius * 0.72, radius * 0.7, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(240, 235, 225, ${0.14 + throttle * 0.16})`;
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  const spin = time * (16 + throttle * 52) * side;
-  for (let blade = 0; blade < 3; blade++) {
-    const angle = spin + (blade / 3) * Math.PI * 2;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle) * 0.97;
-    const tipX = hubX + dx * radius * 0.97;
-    const tipY = hubY + dy * radius * 0.97;
-    const widthAt = (t) => size * (0.028 - t * 0.014);
-    const px = -dy;
-    const py = dx;
-    ctx.beginPath();
-    ctx.moveTo(hubX + px * widthAt(0), hubY + py * widthAt(0));
-    ctx.quadraticCurveTo(
-      hubX + dx * radius * 0.55 + px * widthAt(0.55), hubY + dy * radius * 0.55 + py * widthAt(0.55),
-      tipX, tipY,
-    );
-    ctx.quadraticCurveTo(
-      hubX + dx * radius * 0.55 - px * widthAt(0.55), hubY + dy * radius * 0.55 - py * widthAt(0.55),
-      hubX - px * widthAt(0), hubY - py * widthAt(0),
-    );
-    ctx.closePath();
-    ctx.fillStyle = "rgba(43, 34, 36, 0.92)";
-    ctx.fill();
-    // Yellow tip band.
-    ctx.beginPath();
-    ctx.moveTo(hubX + dx * radius * 0.8 + px * widthAt(0.8), hubY + dy * radius * 0.8 + py * widthAt(0.8));
-    ctx.lineTo(tipX, tipY);
-    ctx.lineTo(hubX + dx * radius * 0.8 - px * widthAt(0.8), hubY + dy * radius * 0.8 - py * widthAt(0.8));
-    ctx.closePath();
-    ctx.fillStyle = "#f5c542";
-    ctx.fill();
-  }
-}
-
-// Spinner cone at the very front of the nacelle, drawn after the
-// nacelle body so its orange tip peeks over the cowling front — the
-// farthest point of each engine, ahead of the wing.
-function drawSpinner(ctx, size, side) {
-  const hubX = side * size * 0.48;
-  const hubY = -size * 0.255;
-  const spinner = ctx.createRadialGradient(hubX - size * 0.012, hubY - size * 0.016, 2, hubX, hubY, size * 0.042);
-  spinner.addColorStop(0, "#ffb37a");
-  spinner.addColorStop(1, "#c94f2a");
-  ctx.beginPath();
-  ctx.arc(hubX, hubY, size * 0.037, 0, Math.PI * 2);
-  ctx.fillStyle = spinner;
-  ctx.fill();
-  ctx.strokeStyle = "rgba(70, 40, 26, 0.6)";
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-}
-
-// Horizontal stabiliser at the tail, nearest the camera: like the main
-// wing it is one flat thin blade from behind — wide span, chord only
-// ~0.04*size, slight dihedral, orange tips, thin underside sliver.
-// Drawn after the landing gear — the tail sits behind the gear
-// struts, so the blade occludes them — and before the fuselage so
-// its roots tuck behind the tail cone.
+// Swept horizontal stabiliser at the tail, nearest the camera, with
+// white tips echoing the winglets.
 function drawStabiliser(ctx, size) {
   for (const side of [-1, 1]) {
-    const tipX = side * size * 0.56;
-    const tipLeadY = size * 0.165;
-    const tipTrailY = size * 0.205;
-    // Thin underside sliver below the trailing edge.
+    const tipX = side * size * 0.44;
+    const tipY = size * 0.3;
+    const gradient = ctx.createLinearGradient(0, size * 0.22, 0, size * 0.42);
+    gradient.addColorStop(0, side < 0 ? "#35b6e8" : "#1fa5dd");
+    gradient.addColorStop(1, side < 0 ? "#0a6ea8" : "#064e7a");
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.05, size * 0.275);
-    ctx.quadraticCurveTo(side * size * 0.32, size * 0.24, tipX, tipTrailY);
-    ctx.lineTo(tipX, tipTrailY + size * 0.016);
-    ctx.quadraticCurveTo(side * size * 0.32, size * 0.258, side * size * 0.05, size * 0.293);
-    ctx.closePath();
-    ctx.fillStyle = side < 0 ? "#8a6a4c" : "#6b5138";
-    ctx.fill();
-
-    const gradient = ctx.createLinearGradient(0, size * 0.15, 0, size * 0.3);
-    gradient.addColorStop(0, side < 0 ? "#f4ead2" : "#d9c49c");
-    gradient.addColorStop(1, side < 0 ? "#c9a97e" : "#9a7c5c");
-    // Flat blade: leading edge far/high, trailing edge near/low.
-    ctx.beginPath();
-    ctx.moveTo(side * size * 0.04, size * 0.235);
-    ctx.quadraticCurveTo(side * size * 0.32, size * 0.2, tipX, tipLeadY);
-    ctx.lineTo(tipX, tipTrailY);
-    ctx.quadraticCurveTo(side * size * 0.32, size * 0.24, side * size * 0.05, size * 0.275);
+    ctx.moveTo(side * size * 0.04, size * 0.3);
+    ctx.quadraticCurveTo(side * size * 0.34, size * 0.27, tipX, tipY - size * 0.02);
+    ctx.lineTo(tipX, tipY + size * 0.025);
+    ctx.quadraticCurveTo(side * size * 0.34, size * 0.35, side * size * 0.05, size * 0.385);
     ctx.closePath();
     ctx.fillStyle = gradient;
     ctx.fill();
-    ctx.strokeStyle = "rgba(70, 44, 30, 0.5)";
+    ctx.strokeStyle = "rgba(28, 42, 56, 0.5)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    // Orange tip cap.
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.46, size * 0.176);
-    ctx.lineTo(tipX, tipLeadY);
-    ctx.lineTo(tipX, tipTrailY);
-    ctx.lineTo(side * size * 0.46, size * 0.216);
+    ctx.moveTo(side * size * 0.35, tipY - size * 0.012);
+    ctx.lineTo(tipX, tipY - size * 0.02);
+    ctx.lineTo(tipX, tipY + size * 0.025);
+    ctx.lineTo(side * size * 0.35, tipY + size * 0.032);
     ctx.closePath();
-    ctx.fillStyle = side < 0 ? "#f07a35" : "#c95a2c";
+    ctx.fillStyle = side < 0 ? "#ffffff" : "#e3f2fa";
     ctx.fill();
-    // Elevator hinge line just ahead of the trailing edge.
-    ctx.strokeStyle = "rgba(90, 60, 40, 0.45)";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(side * size * 0.12, size * 0.262);
-    ctx.quadraticCurveTo(side * size * 0.3, size * 0.232, side * size * 0.45, size * 0.21);
-    ctx.stroke();
   }
 }
 
-// Fuselage foreshortened, running away from the camera: small nose high
-// in the frame, cabin widening toward the viewer, big rear face with the
-// cargo door low in the frame. Sun from the left.
+// Sleek fuselage foreshortened: pointed nose high and small, dark glass
+// cockpit band, bright blue skin, white cheatline converging
+// to the nose, oval cabin windows, tapered tail cone with APU exhaust.
 function drawFuselage(ctx, size, state) {
-  const body = ctx.createLinearGradient(-size * 0.17, 0, size * 0.17, 0);
-  body.addColorStop(0, "#e8cf9f");
-  body.addColorStop(0.32, "#f9f1de");
-  body.addColorStop(0.62, "#e3cda4");
-  body.addColorStop(1, "#a98a64");
+  const body = ctx.createLinearGradient(-size * 0.15, 0, size * 0.15, 0);
+  body.addColorStop(0, "#0d84bd");
+  body.addColorStop(0.3, "#35b6e8");
+  body.addColorStop(0.58, "#1298d6");
+  body.addColorStop(1, "#075d8f");
   ctx.beginPath();
-  ctx.moveTo(0, -size * 0.33);
-  ctx.quadraticCurveTo(-size * 0.075, -size * 0.3, -size * 0.11, -size * 0.18);
-  ctx.quadraticCurveTo(-size * 0.16, -size * 0.02, -size * 0.168, size * 0.12);
-  ctx.quadraticCurveTo(-size * 0.16, size * 0.28, -size * 0.1, size * 0.38);
-  ctx.quadraticCurveTo(0, size * 0.43, size * 0.1, size * 0.38);
-  ctx.quadraticCurveTo(size * 0.16, size * 0.28, size * 0.168, size * 0.12);
-  ctx.quadraticCurveTo(size * 0.16, -size * 0.02, size * 0.11, -size * 0.18);
-  ctx.quadraticCurveTo(size * 0.075, -size * 0.3, 0, -size * 0.33);
+  ctx.moveTo(0, -size * 0.38);
+  ctx.quadraticCurveTo(-size * 0.055, -size * 0.34, -size * 0.09, -size * 0.2);
+  ctx.quadraticCurveTo(-size * 0.135, -size * 0.02, -size * 0.142, size * 0.14);
+  ctx.quadraticCurveTo(-size * 0.135, size * 0.3, -size * 0.085, size * 0.4);
+  ctx.quadraticCurveTo(0, size * 0.45, size * 0.085, size * 0.4);
+  ctx.quadraticCurveTo(size * 0.135, size * 0.3, size * 0.142, size * 0.14);
+  ctx.quadraticCurveTo(size * 0.135, -size * 0.02, size * 0.09, -size * 0.2);
+  ctx.quadraticCurveTo(size * 0.055, -size * 0.34, 0, -size * 0.38);
   ctx.closePath();
   ctx.fillStyle = body;
   ctx.fill();
-  ctx.strokeStyle = "rgba(70, 44, 30, 0.45)";
+  ctx.strokeStyle = "rgba(28, 42, 56, 0.5)";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Roof spine highlight running away from the camera to the nose.
+  // White belly shading low on the rear face.
+  ctx.save();
+  ctx.clip();
+  const belly = ctx.createLinearGradient(0, size * 0.18, 0, size * 0.46);
+  belly.addColorStop(0, "rgba(255, 255, 255, 0)");
+  belly.addColorStop(1, "rgba(255, 255, 255, 0.92)");
+  ctx.fillStyle = belly;
+  ctx.fillRect(-size * 0.16, size * 0.16, size * 0.32, size * 0.32);
+  ctx.restore();
+
+  // Roof spine highlight to the nose.
   ctx.beginPath();
-  ctx.moveTo(-size * 0.02, -size * 0.3);
-  ctx.quadraticCurveTo(-size * 0.035, -size * 0.02, -size * 0.02, size * 0.2);
-  ctx.strokeStyle = "rgba(255, 240, 210, 0.7)";
-  ctx.lineWidth = size * 0.028;
+  ctx.moveTo(-size * 0.018, -size * 0.34);
+  ctx.quadraticCurveTo(-size * 0.03, -size * 0.02, -size * 0.018, size * 0.22);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = size * 0.024;
   ctx.lineCap = "round";
   ctx.stroke();
 
-  // Cockpit glass seen from behind-above: a dark band over the nose,
-  // small because it is the far end of the plane.
-  const glass = ctx.createLinearGradient(-size * 0.1, -size * 0.3, size * 0.1, -size * 0.14);
-  glass.addColorStop(0, "#7fd4d9");
-  glass.addColorStop(0.35, "#2a7d8c");
-  glass.addColorStop(0.72, "#173f52");
-  glass.addColorStop(1, "#f5a84e");
+  // Dark glossy cockpit glass over the nose.
+  const glass = ctx.createLinearGradient(-size * 0.09, -size * 0.34, size * 0.09, -size * 0.16);
+  glass.addColorStop(0, "#b8f4ff");
+  glass.addColorStop(0.3, "#0d4a73");
+  glass.addColorStop(0.7, "#082f4d");
+  glass.addColorStop(1, "#ffffff");
   ctx.beginPath();
-  ctx.moveTo(-size * 0.095, -size * 0.16);
-  ctx.quadraticCurveTo(-size * 0.1, -size * 0.28, 0, -size * 0.305);
-  ctx.quadraticCurveTo(size * 0.1, -size * 0.28, size * 0.095, -size * 0.16);
-  ctx.quadraticCurveTo(0, -size * 0.12, -size * 0.095, -size * 0.16);
+  ctx.moveTo(-size * 0.082, -size * 0.18);
+  ctx.quadraticCurveTo(-size * 0.088, -size * 0.31, 0, -size * 0.35);
+  ctx.quadraticCurveTo(size * 0.088, -size * 0.31, size * 0.082, -size * 0.18);
+  ctx.quadraticCurveTo(0, -size * 0.14, -size * 0.082, -size * 0.18);
   ctx.closePath();
   ctx.fillStyle = glass;
   ctx.fill();
-  ctx.strokeStyle = "#4a3428";
+  ctx.strokeStyle = "#16232f";
+  ctx.lineWidth = size * 0.012;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.06, -size * 0.3);
+  ctx.lineTo(-size * 0.015, -size * 0.19);
+  ctx.strokeStyle = "rgba(200, 240, 255, 0.9)";
   ctx.lineWidth = size * 0.014;
   ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(0, -size * 0.3);
-  ctx.lineTo(0, -size * 0.145);
-  ctx.strokeStyle = "rgba(58, 40, 30, 0.85)";
-  ctx.lineWidth = size * 0.01;
-  ctx.stroke();
-  // Sunset glint across the glass.
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.075, -size * 0.26);
-  ctx.lineTo(-size * 0.02, -size * 0.17);
-  ctx.strokeStyle = "rgba(255, 226, 170, 0.8)";
-  ctx.lineWidth = size * 0.016;
-  ctx.stroke();
 
-  // Teal cheatlines converging toward the nose, cabin windows above them
-  // shrinking with distance.
+  // Cheatlines and oval windows converging toward the nose.
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.125, -size * 0.1);
-    ctx.quadraticCurveTo(side * size * 0.162, size * 0.1, side * size * 0.135, size * 0.3);
-    ctx.lineTo(side * size * 0.108, size * 0.305);
-    ctx.quadraticCurveTo(side * size * 0.138, size * 0.1, side * size * 0.102, -size * 0.1);
+    ctx.moveTo(side * size * 0.105, -size * 0.12);
+    ctx.quadraticCurveTo(side * size * 0.14, size * 0.1, side * size * 0.118, size * 0.32);
+    ctx.lineTo(side * size * 0.092, size * 0.325);
+    ctx.quadraticCurveTo(side * size * 0.116, size * 0.1, side * size * 0.084, -size * 0.12);
     ctx.closePath();
-    ctx.fillStyle = side < 0 ? "#1d93a1" : "#14616d";
+    ctx.fillStyle = side < 0 ? "#ffffff" : "#d9edf7";
     ctx.fill();
-    for (let i = 0; i < 3; i++) {
-      const y = -size * 0.04 + i * size * 0.11;
-      const x = side * size * (0.14 + i * 0.008);
+    ctx.beginPath();
+    ctx.moveTo(side * size * 0.118, size * 0.3);
+    ctx.quadraticCurveTo(side * size * 0.128, size * 0.16, side * size * 0.122, size * 0.02);
+    ctx.lineTo(side * size * 0.132, size * 0.02);
+    ctx.quadraticCurveTo(side * size * 0.138, size * 0.16, side * size * 0.13, size * 0.3);
+    ctx.closePath();
+    ctx.fillStyle = side < 0 ? "#ffffff" : "#e3f2fa";
+    ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const y = -size * 0.06 + i * size * 0.095;
+      const x = side * size * (0.118 + i * 0.006);
       ctx.beginPath();
-      ctx.ellipse(x, y, size * (0.014 + i * 0.003), size * (0.024 + i * 0.005), side * 0.1, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255, 190, 100, 0.9)";
+      ctx.ellipse(x, y, size * (0.012 + i * 0.0025), size * (0.02 + i * 0.004), side * 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = "#0b3556";
       ctx.fill();
-      ctx.strokeStyle = "rgba(70, 44, 30, 0.55)";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 1.2;
       ctx.stroke();
     }
   }
 
-  // Rear cargo door on the face nearest the camera — the clearest cue
-  // that we are looking at the back of the plane.
-  ctx.strokeStyle = "rgba(90, 60, 40, 0.55)";
-  ctx.lineWidth = 1.8;
+  // Tail cone APU exhaust on the rear face.
   ctx.beginPath();
-  ctx.moveTo(-size * 0.088, size * 0.2);
-  ctx.quadraticCurveTo(0, size * 0.17, size * 0.088, size * 0.2);
-  ctx.quadraticCurveTo(size * 0.1, size * 0.3, size * 0.07, size * 0.385);
-  ctx.quadraticCurveTo(0, size * 0.41, -size * 0.07, size * 0.385);
-  ctx.quadraticCurveTo(-size * 0.1, size * 0.3, -size * 0.088, size * 0.2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.095, size * 0.3);
-  ctx.quadraticCurveTo(0, size * 0.325, size * 0.095, size * 0.3);
-  ctx.stroke();
+  ctx.ellipse(size * 0.045, size * 0.36, size * 0.02, size * 0.026, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#141a21";
+  ctx.fill();
   if (state.plane.hull < 55) drawDamageScars(ctx, 0, size);
 }
 
-// Tall orange fin rising from the tail toward the camera, with the gull
-// mark, registration, rudder hinge and a blinking beacon on top.
+// Swept fin: KLM-blue blade raking back toward the camera, white
+// leading-edge cap, white gull mark, registration, blinking beacon.
 function drawFin(ctx, size, time) {
-  const fin = ctx.createLinearGradient(-size * 0.06, 0, size * 0.06, 0);
-  fin.addColorStop(0, "#ff9a4d");
-  fin.addColorStop(0.55, "#f07a35");
-  fin.addColorStop(1, "#b84a24");
+  const fin = ctx.createLinearGradient(-size * 0.07, 0, size * 0.07, 0);
+  fin.addColorStop(0, "#ffffff");
+  fin.addColorStop(0.55, "#d9edf7");
+  fin.addColorStop(1, "#064e7a");
   ctx.beginPath();
-  ctx.moveTo(-size * 0.072, size * 0.24);
-  ctx.quadraticCurveTo(-size * 0.08, -size * 0.04, -size * 0.045, -size * 0.24);
-  ctx.quadraticCurveTo(0, -size * 0.29, size * 0.045, -size * 0.24);
-  ctx.quadraticCurveTo(size * 0.08, -size * 0.04, size * 0.072, size * 0.24);
-  ctx.quadraticCurveTo(0, size * 0.28, -size * 0.052, size * 0.24);
+  ctx.moveTo(-size * 0.068, size * 0.26);
+  ctx.quadraticCurveTo(-size * 0.075, -size * 0.02, -size * 0.038, -size * 0.26);
+  ctx.quadraticCurveTo(0, -size * 0.315, size * 0.042, -size * 0.26);
+  ctx.quadraticCurveTo(size * 0.078, -size * 0.02, size * 0.068, size * 0.26);
+  ctx.quadraticCurveTo(0, size * 0.3, -size * 0.05, size * 0.26);
   ctx.closePath();
   ctx.fillStyle = fin;
   ctx.fill();
-  ctx.strokeStyle = "rgba(90, 44, 24, 0.6)";
+  ctx.strokeStyle = "rgba(10, 40, 52, 0.65)";
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Dorsal fillet running forward along the roof toward the wing.
+  // White cap along the top.
   ctx.beginPath();
-  ctx.moveTo(-size * 0.03, -size * 0.18);
-  ctx.quadraticCurveTo(0, -size * 0.13, size * 0.03, -size * 0.18);
-  ctx.quadraticCurveTo(size * 0.02, -size * 0.05, 0, -size * 0.04);
-  ctx.quadraticCurveTo(-size * 0.02, -size * 0.05, -size * 0.03, -size * 0.18);
+  ctx.moveTo(-size * 0.038, -size * 0.26);
+  ctx.quadraticCurveTo(0, -size * 0.315, size * 0.042, -size * 0.26);
+  ctx.quadraticCurveTo(size * 0.046, -size * 0.2, size * 0.04, -size * 0.17);
+  ctx.quadraticCurveTo(0, -size * 0.21, -size * 0.036, -size * 0.17);
+  ctx.quadraticCurveTo(-size * 0.042, -size * 0.2, -size * 0.038, -size * 0.26);
   ctx.closePath();
-  ctx.fillStyle = "rgba(201, 90, 44, 0.65)";
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
-  // White gull mark and registration.
   ctx.strokeStyle = "rgba(255, 244, 220, 0.95)";
   ctx.lineWidth = size * 0.018;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(-size * 0.03, -size * 0.08);
-  ctx.quadraticCurveTo(0, -size * 0.14, size * 0.03, -size * 0.08);
+  ctx.moveTo(-size * 0.03, -size * 0.06);
+  ctx.quadraticCurveTo(0, -size * 0.12, size * 0.03, -size * 0.06);
   ctx.stroke();
-  ctx.fillStyle = "rgba(255, 244, 220, 0.92)";
+  ctx.fillStyle = "rgba(255, 244, 220, 0.95)";
   ctx.font = `bold ${Math.round(size * 0.05)}px Verdana, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("SC", 0, size * 0.03);
-  // Rudder hinge line and trim tab.
-  ctx.strokeStyle = "rgba(90, 44, 24, 0.65)";
+  ctx.fillText("SC", 0, size * 0.05);
+  ctx.strokeStyle = "rgba(6, 32, 42, 0.7)";
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(size * 0.026, -size * 0.16);
-  ctx.quadraticCurveTo(size * 0.036, size * 0.04, size * 0.03, size * 0.23);
+  ctx.moveTo(size * 0.028, -size * 0.14);
+  ctx.quadraticCurveTo(size * 0.038, size * 0.05, size * 0.032, size * 0.25);
   ctx.stroke();
-  ctx.strokeRect(size * 0.006, size * 0.1, size * 0.022, size * 0.09);
-  // Beacon on top of the fin.
   if (Math.sin(time * 5.2) > 0.55) {
     ctx.beginPath();
-    ctx.arc(0, -size * 0.285, size * 0.02, 0, Math.PI * 2);
+    ctx.arc(0, -size * 0.31, size * 0.02, 0, Math.PI * 2);
     ctx.fillStyle = "#ff3b30";
     ctx.shadowColor = "#ff3b30";
     ctx.shadowBlur = 18;
@@ -521,87 +409,142 @@ function drawFin(ctx, size, time) {
   }
 }
 
-// Main gear hanging below the nacelles, wheels seen from behind as
-// vertical tyre ovals with spat fairings. The gear is ahead of the
-// tail, so it is drawn before the stabiliser: where a strut crosses
-// the tail blade, the blade passes in front of it.
-function drawLandingGear(ctx, size) {
+// Gear only at approach speed, tricycle layout as on a real jet:
+// big main wheels behind the wing, one small nose wheel ahead of it.
+// Forward is up-frame in this chase view, so the nose wheel sits
+// high and small (perspective), the mains low and large.
+
+// Main gear: struts drop from the wing underside behind the trailing
+// edge, ending in the big wheels below/behind the wing.
+function drawMainGear(ctx, size) {
   for (const side of [-1, 1]) {
-    ctx.strokeStyle = "#5e4a36";
+    // Gear door along the strut.
+    ctx.beginPath();
+    ctx.moveTo(side * size * 0.325, size * 0.2);
+    ctx.lineTo(side * size * 0.365, size * 0.2);
+    ctx.lineTo(side * size * 0.4, size * 0.44);
+    ctx.lineTo(side * size * 0.355, size * 0.44);
+    ctx.closePath();
+    ctx.fillStyle = side < 0 ? "#1298d6" : "#0d84bd";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(20, 24, 54, 0.6)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // Oleo strut.
+    ctx.strokeStyle = "#c7d3e0";
     ctx.lineWidth = size * 0.026;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.48, size * 0.06);
-    ctx.lineTo(side * size * 0.5, size * 0.3);
+    ctx.moveTo(side * size * 0.345, size * 0.18);
+    ctx.lineTo(side * size * 0.39, size * 0.45);
+    ctx.stroke();
+    ctx.strokeStyle = "#42566a";
+    ctx.lineWidth = size * 0.012;
+    ctx.beginPath();
+    ctx.moveTo(side * size * 0.345, size * 0.18);
+    ctx.lineTo(side * size * 0.372, size * 0.33);
+    ctx.stroke();
+    // Big main wheel, clearly larger than the nose wheel.
+    ctx.beginPath();
+    ctx.ellipse(side * size * 0.395, size * 0.525, size * 0.052, size * 0.095, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#14181f";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(220, 232, 244, 0.55)";
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(side * size * 0.16, size * 0.22);
-    ctx.lineTo(side * size * 0.42, size * 0.32);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(side * size * 0.505, size * 0.37, size * 0.045, size * 0.082, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#2e2a33";
+    ctx.ellipse(side * size * 0.395, size * 0.53, size * 0.024, size * 0.045, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#9fb2c3";
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(side * size * 0.505, size * 0.335, size * 0.048, size * 0.055, 0, Math.PI, 0);
-    ctx.fillStyle = side < 0 ? "#e8d9b8" : "#c4a87e";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(side * size * 0.505, size * 0.38, size * 0.018, 0, Math.PI * 2);
-    ctx.fillStyle = "#8a6a4a";
+    ctx.arc(side * size * 0.395, size * 0.53, size * 0.011, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
   }
+}
+
+// Nose gear: short strut under the forward fuselage, twin small
+// wheels ahead of the wing leading edge (above it in frame).
+function drawNoseGear(ctx, size) {
+  // One small wheel on the centreline under the forward fuselage.
+  // In this chase view it projects between the main wheels but
+  // higher in frame (farther ahead) and clearly smaller: the
+  // classic tricycle triangle, nose wheel ahead of the wing,
+  // big mains behind it.
+  ctx.strokeStyle = "#c7d3e0";
+  ctx.lineWidth = size * 0.02;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.24);
+  ctx.lineTo(0, size * 0.325);
+  ctx.stroke();
+  ctx.strokeStyle = "#8fa4b8";
+  ctx.lineWidth = size * 0.011;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.3);
+    ctx.lineTo(side * size * 0.032, size * 0.355);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.365, size * 0.028, size * 0.05, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#14181f";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(220, 232, 244, 0.85)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.365, size * 0.011, size * 0.021, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#9fb2c3";
+  ctx.fill();
 }
 
 function drawDamageScars(ctx, centerX, size) {
-  ctx.strokeStyle = "rgba(40, 32, 34, 0.75)";
+  ctx.strokeStyle = "rgba(30, 38, 46, 0.75)";
   ctx.lineWidth = size * 0.012;
   for (let i = 0; i < 3; i++) {
-    const x = centerX + Math.sin(i * 7.3) * size * 0.06;
-    const y = -size * 0.05 + i * size * 0.09;
+    const x = centerX + Math.sin(i * 7.3) * size * 0.055;
+    const y = -size * 0.02 + i * size * 0.09;
     ctx.beginPath();
-    ctx.moveTo(x - size * 0.04, y);
-    ctx.lineTo(x + size * 0.015, y + size * 0.035);
-    ctx.lineTo(x + size * 0.05, y - size * 0.01);
+    ctx.moveTo(x - size * 0.038, y);
+    ctx.lineTo(x + size * 0.014, y + size * 0.033);
+    ctx.lineTo(x + size * 0.048, y - size * 0.01);
     ctx.stroke();
   }
 }
 
-// Medical crate slung under the belly, hanging below the tail cone.
-function drawSlungCrate(ctx, size, time) {
-  const sway = Math.sin(time * 2.2) * size * 0.02;
-  ctx.strokeStyle = "rgba(60, 44, 32, 0.9)";
-  ctx.lineWidth = size * 0.012;
+// Sleek cargo pod under the belly instead of a slung crate.
+function drawCargoPod(ctx, size, time) {
+  const sway = Math.sin(time * 2.2) * size * 0.008;
+  const pod = ctx.createLinearGradient(sway - size * 0.09, 0, sway + size * 0.09, 0);
+  pod.addColorStop(0, "#1fa5dd");
+  pod.addColorStop(0.5, "#35b6e8");
+  pod.addColorStop(1, "#075d8f");
   ctx.beginPath();
-  ctx.moveTo(-size * 0.08, size * 0.36);
-  ctx.lineTo(sway - size * 0.07, size * 0.47);
-  ctx.moveTo(size * 0.08, size * 0.36);
-  ctx.lineTo(sway + size * 0.07, size * 0.47);
-  ctx.stroke();
-  const crate = ctx.createLinearGradient(sway - size * 0.095, 0, sway + size * 0.095, 0);
-  crate.addColorStop(0, "#c98d4a");
-  crate.addColorStop(1, "#8a5c2a");
-  ctx.fillStyle = crate;
-  ctx.fillRect(sway - size * 0.095, size * 0.47, size * 0.19, size * 0.13);
-  ctx.strokeStyle = "#7a4f22";
+  ctx.moveTo(sway, size * 0.42);
+  ctx.quadraticCurveTo(sway - size * 0.095, size * 0.46, sway - size * 0.09, size * 0.53);
+  ctx.quadraticCurveTo(sway, size * 0.58, sway + size * 0.09, size * 0.53);
+  ctx.quadraticCurveTo(sway + size * 0.095, size * 0.46, sway, size * 0.42);
+  ctx.closePath();
+  ctx.fillStyle = pod;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(28, 42, 56, 0.55)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(sway - size * 0.095, size * 0.47, size * 0.19, size * 0.13);
-  ctx.beginPath();
-  ctx.moveTo(sway - size * 0.095, size * 0.535);
-  ctx.lineTo(sway + size * 0.095, size * 0.535);
   ctx.stroke();
-  ctx.fillStyle = "#f4ead2";
-  ctx.font = `bold ${Math.round(size * 0.055)}px Verdana, sans-serif`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(sway - size * 0.088, size * 0.5, size * 0.176, size * 0.018);
+  ctx.fillStyle = "#d9edf7";
+  ctx.font = `bold ${Math.round(size * 0.05)}px Verdana, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("✚", sway, size * 0.565);
+  ctx.fillText("✚", sway, size * 0.495);
 }
 
 function drawNavLights(ctx, size, time) {
   const blink = Math.sin(time * 5.2) > 0.55;
   const lights = [
-    { x: -size * 1.02, y: -size * 0.178, color: "#ff4a3c" },
-    { x: size * 1.02, y: -size * 0.178, color: "#3ce87a" },
-    { x: 0, y: size * 0.42, color: "#ffffff" },
+    { x: -size * 1.155, y: size * 0.055, color: "#ff4a3c" },
+    { x: size * 1.155, y: size * 0.055, color: "#3ce87a" },
+    { x: 0, y: size * 0.445, color: "#35b6e8" },
   ];
   for (const light of lights) {
     ctx.beginPath();
@@ -614,56 +557,79 @@ function drawNavLights(ctx, size, time) {
   }
 }
 
-// Exhaust puffs stream back toward the camera: down and growing.
-function drawExhaustPuffs(ctx, cx, cy, size, state) {
+// Jet exhaust: heat shimmer cone and faint contrail puffs streaming
+// back toward the camera from each nozzle.
+function drawJetExhaust(ctx, cx, cy, size, state) {
   const { plane, time } = state;
-  if (plane.throttle < 0.15) return;
+  if (plane.throttle < 0.12) return;
   for (const side of [-1, 1]) {
+    const nx = cx + side * size * 0.54 + Math.sin(plane.roll) * size * 0.1;
+    const ny = cy + size * 0.235;
+    const cone = ctx.createRadialGradient(nx, ny, 2, nx, ny + size * 0.3, size * 0.34);
+    cone.addColorStop(0, `rgba(255, 170, 80, ${0.34 * plane.throttle})`);
+    cone.addColorStop(1, "rgba(255, 150, 60, 0)");
+    ctx.beginPath();
+    ctx.ellipse(nx, ny + size * 0.16, size * 0.075, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = cone;
+    ctx.fill();
     for (let i = 0; i < 4; i++) {
-      const phase = (time * 2.4 + i * 0.25 + (side > 0 ? 0.12 : 0)) % 1;
-      const x = cx + side * size * (0.56 + phase * 0.16) + Math.sin(plane.roll) * size * 0.2;
-      const y = cy + size * (0.14 + phase * 0.4);
+      const phase = (time * 2.8 + i * 0.25 + (side > 0 ? 0.12 : 0)) % 1;
+      const x = nx + side * size * phase * 0.1;
+      const y = ny + size * (0.12 + phase * 0.42);
       ctx.beginPath();
-      ctx.arc(x, y, size * (0.018 + phase * 0.05), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(235, 228, 220, ${(1 - phase) * 0.26 * plane.throttle})`;
+      ctx.arc(x, y, size * (0.016 + phase * 0.045), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(240, 244, 248, ${(1 - phase) * 0.22 * plane.throttle})`;
       ctx.fill();
     }
   }
 }
 
-// Cockpit view: dashboard along the bottom, nose in the middle and both
-// wing propellers spinning at the edges of the glass.
+// Cockpit view: modern glass dashboard, long sleek nose, wing roots
+// and engine pods at the edges of the glass. No propellers.
 function drawCockpit(ctx, width, height, state) {
-  const { plane, time } = state;
+  const { plane } = state;
   for (const side of [-1, 1]) {
-    const hubX = width / 2 + side * width * 0.34;
-    const hubY = height * 0.62;
-    const radius = height * 0.3;
+    // Swept wing root sweeping out of frame.
     ctx.beginPath();
-    ctx.ellipse(hubX, hubY, radius * 0.42, radius, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(235, 228, 215, ${0.06 + plane.throttle * 0.09})`;
+    ctx.moveTo(width / 2 + side * width * 0.05, height * 0.78);
+    ctx.quadraticCurveTo(width / 2 + side * width * 0.34, height * 0.72, width / 2 + side * width * 0.56, height * 0.6);
+    ctx.lineTo(width / 2 + side * width * 0.56, height * 0.66);
+    ctx.quadraticCurveTo(width / 2 + side * width * 0.32, height * 0.8, width / 2 + side * width * 0.05, height * 0.86);
+    ctx.closePath();
+    const wing = ctx.createLinearGradient(0, height * 0.6, 0, height * 0.86);
+    wing.addColorStop(0, "#1fa5dd");
+    wing.addColorStop(1, "#075d8f");
+    ctx.fillStyle = wing;
     ctx.fill();
-    ctx.strokeStyle = `rgba(255, 214, 160, ${0.3 + plane.throttle * 0.3})`;
-    ctx.lineWidth = 2.5;
+    // Engine pod tucked under the wing surface, nothing ahead of it.
+    const ex = width / 2 + side * width * 0.3;
+    const ey = height * 0.825;
+    ctx.beginPath();
+    ctx.moveTo(ex - width * 0.014, height * 0.735);
+    ctx.lineTo(ex + width * 0.014, height * 0.735);
+    ctx.lineTo(ex + width * 0.02, ey - height * 0.04);
+    ctx.lineTo(ex - width * 0.02, ey - height * 0.04);
+    ctx.closePath();
+    ctx.fillStyle = "#42566a";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, width * 0.045, height * 0.055, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#0d84bd";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(28, 42, 56, 0.6)";
+    ctx.lineWidth = 2;
     ctx.stroke();
-    const spin = time * (16 + plane.throttle * 52) * side;
-    ctx.strokeStyle = "rgba(43, 34, 36, 0.85)";
-    ctx.lineWidth = 8;
-    ctx.lineCap = "round";
-    for (let blade = 0; blade < 3; blade++) {
-      const angle = spin + (blade / 3) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(hubX, hubY);
-      ctx.lineTo(hubX + Math.cos(angle) * radius * 0.42, hubY + Math.sin(angle) * radius);
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - height * 0.018, width * 0.032, height * 0.034, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#141a21";
+    ctx.fill();
   }
   ctx.save();
   ctx.translate(width / 2, height * 0.98);
   ctx.rotate(plane.roll * 0.9);
   const dash = ctx.createLinearGradient(0, -height * 0.34, 0, 0);
-  dash.addColorStop(0, "#3a3040");
-  dash.addColorStop(1, "#1d1826");
+  dash.addColorStop(0, "#2c3846");
+  dash.addColorStop(1, "#121a23");
   ctx.beginPath();
   ctx.moveTo(-width * 0.62, height * 0.06);
   ctx.quadraticCurveTo(0, -height * 0.4, width * 0.62, height * 0.06);
@@ -672,17 +638,28 @@ function drawCockpit(ctx, width, height, state) {
   ctx.closePath();
   ctx.fillStyle = dash;
   ctx.fill();
-  // Smooth nose cowling between the two props.
+  // Glass displays.
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#0d2b3a";
+    ctx.fillRect(side * width * 0.3 - width * 0.09, -height * 0.24, width * 0.18, height * 0.13);
+    ctx.strokeStyle = "#2ec4d6";
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(side * width * 0.3 - width * 0.09, -height * 0.24, width * 0.18, height * 0.13);
+    ctx.beginPath();
+    ctx.arc(side * width * 0.3, -height * 0.175, height * 0.038, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+  }
+  // Long sleek nose ahead.
   ctx.beginPath();
-  ctx.ellipse(0, -height * 0.3, width * 0.085, height * 0.075, 0, 0, Math.PI * 2);
-  const nose = ctx.createLinearGradient(-width * 0.08, 0, width * 0.08, 0);
-  nose.addColorStop(0, "#c98d5a");
-  nose.addColorStop(1, "#8a5a36");
+  ctx.ellipse(0, -height * 0.32, width * 0.07, height * 0.09, 0, 0, Math.PI * 2);
+  const nose = ctx.createLinearGradient(-width * 0.07, 0, width * 0.07, 0);
+  nose.addColorStop(0, "#35b6e8");
+  nose.addColorStop(1, "#075d8f");
   ctx.fillStyle = nose;
   ctx.fill();
-  // Window pillars.
-  ctx.fillStyle = "#241e30";
-  ctx.fillRect(-width * 0.52, -height * 1.02, width * 0.035, height * 0.75);
-  ctx.fillRect(width * 0.485, -height * 1.02, width * 0.035, height * 0.75);
+  ctx.fillStyle = "#16232f";
+  ctx.fillRect(-width * 0.52, -height * 1.02, width * 0.03, height * 0.75);
+  ctx.fillRect(width * 0.49, -height * 1.02, width * 0.03, height * 0.75);
   ctx.restore();
 }

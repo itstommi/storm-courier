@@ -9,7 +9,7 @@ import { ISLANDS } from "./world-archipelago.js";
 const INK = "#fff3da";
 const AMBER = "#ffb84d";
 const TEAL = "#5fe3d0";
-const PANEL = "rgba(18, 16, 34, 0.62)";
+const PANEL = "rgba(18, 16, 34, 0.46)";
 
 export function drawHud(ctx, width, height, state, camera) {
   const { plane, round, time } = state;
@@ -36,7 +36,7 @@ function panel(ctx, x, y, w, h, radius = 12) {
   ctx.roundRect(x, y, w, h, radius);
   ctx.fillStyle = PANEL;
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 214, 150, 0.35)";
+  ctx.strokeStyle = "rgba(255, 214, 150, 0.45)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 }
@@ -141,7 +141,7 @@ function drawAltitudeTape(ctx, width, height, plane) {
   ctx.font = "bold 23px Verdana, sans-serif";
   ctx.fillText(String(Math.round(feet)), x + 43, height / 2 + 8);
   ctx.font = "bold 12px Verdana, sans-serif";
-  ctx.fillStyle = plane.verticalSpeed > 1 ? "#8df0a8" : plane.verticalSpeed < -6 ? "#ff7a5c" : "rgba(255,243,218,0.8)";
+  ctx.fillStyle = plane.verticalSpeed > 1 ? "#8df0a8" : plane.verticalSpeed < -6 ? "#ff7a5c" : "rgba(255, 243, 218,0.8)";
   const arrow = plane.verticalSpeed > 1 ? "▲" : plane.verticalSpeed < -1 ? "▼" : "•";
   ctx.fillText(`${arrow} ${Math.abs(Math.round(plane.verticalSpeed * 196))} FT/M`, x + 43, y + tapeH - 10);
 }
@@ -186,7 +186,7 @@ function drawMissionCard(ctx, round) {
   for (let i = 0; i < round.jobs.length; i++) {
     ctx.beginPath();
     ctx.arc(48 + i * 30, 102, 7, 0, Math.PI * 2);
-    ctx.fillStyle = i < round.index ? "#8df0a8" : i === round.index ? AMBER : "rgba(255,243,218,0.3)";
+    ctx.fillStyle = i < round.index ? "#8df0a8" : i === round.index ? AMBER : "rgba(255, 243, 218,0.3)";
     ctx.fill();
   }
 }
@@ -212,7 +212,7 @@ function drawFuelAndHull(ctx, height, plane, time) {
   const y = height - 118;
   panel(ctx, x, y, 216, 96, 14);
   gaugeBar(ctx, x + 18, y + 16, 180, "FUEL", plane.fuel, plane.fuel < 22 ? "#ff5a3c" : "#ffb84d", time);
-  gaugeBar(ctx, x + 18, y + 54, 180, "HULL", plane.hull, plane.hull < 35 ? "#ff5a3c" : "#8df0a8", time);
+  gaugeBar(ctx, x + 18, y + 54, 180, "HULL", plane.hull, plane.hull < 35 ? "#ff4a6e" : "#8df0a8", time);
 }
 
 function gaugeBar(ctx, x, y, w, label, value, color, time) {
@@ -275,7 +275,7 @@ function drawMinimap(ctx, width, height, state) {
     const [ix, iy] = toMap(island.x, island.z);
     ctx.beginPath();
     ctx.arc(ix, iy, island.radius * 0.013, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(96, 170, 104, 0.9)";
+    ctx.fillStyle = "rgba(110, 170, 110, 0.9)";
     ctx.fill();
   }
   const target = jobTargetPoint(round);
@@ -302,7 +302,7 @@ function drawMinimap(ctx, width, height, state) {
   ctx.closePath();
   ctx.fillStyle = "#fff3da";
   ctx.fill();
-  ctx.strokeStyle = "#c94f2a";
+  ctx.strokeStyle = "#ffb84d";
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
@@ -370,7 +370,7 @@ function drawWarnings(ctx, width, height, state, time) {
     const y = height * 0.24 + i * 30;
     const w = ctx.measureText(text).width + 40;
     panel(ctx, width / 2 - w / 2, y - 24, w, 36, 9);
-    ctx.fillStyle = "#ff8a5c";
+    ctx.fillStyle = "#ffb03c";
     ctx.fillText(text, width / 2, y);
   });
 }
@@ -380,22 +380,22 @@ function drawBanner(ctx, width, height, text) {
   ctx.textAlign = "center";
   const w = Math.min(width * 0.86, ctx.measureText(text).width + 64);
   panel(ctx, width / 2 - w / 2, height * 0.15, w, 58, 14);
-  ctx.fillStyle = "#ffe2a0";
+  ctx.fillStyle = "#ffe9a8";
   ctx.fillText(text, width / 2, height * 0.15 + 39);
 }
 
 function drawTitleScreen(ctx, width, height, time) {
-  ctx.fillStyle = "rgba(16, 12, 32, 0.42)";
+  ctx.fillStyle = "rgba(20, 12, 26, 0.42)";
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = "center";
   ctx.font = "bold 84px Verdana, sans-serif";
   ctx.fillStyle = "#fff3da";
-  ctx.shadowColor = "rgba(201, 79, 42, 0.9)";
+  ctx.shadowColor = "rgba(255, 170, 70, 0.9)";
   ctx.shadowBlur = 26;
   ctx.fillText("STORM COURIER", width / 2, height * 0.3);
   ctx.shadowBlur = 0;
   ctx.font = "24px Verdana, sans-serif";
-  ctx.fillStyle = "#ffd9a0";
+  ctx.fillStyle = "#ffb45e";
   ctx.fillText("Five deliveries before the storm takes the islands", width / 2, height * 0.3 + 44);
   const lines = [
     "Thread the rings · drop the medicine · land on short strips",
@@ -415,11 +415,11 @@ function drawTitleScreen(ctx, width, height, time) {
 }
 
 function drawCrashScreen(ctx, width, height, round) {
-  ctx.fillStyle = "rgba(30, 10, 16, 0.55)";
+  ctx.fillStyle = "rgba(26, 14, 20, 0.55)";
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = "center";
   ctx.font = "bold 64px Verdana, sans-serif";
-  ctx.fillStyle = "#ff8a5c";
+  ctx.fillStyle = "#ffb03c";
   ctx.fillText("DOWN IN THE DRINK", width / 2, height * 0.4);
   ctx.font = "23px Verdana, sans-serif";
   ctx.fillStyle = INK;
@@ -430,7 +430,7 @@ function drawCrashScreen(ctx, width, height, round) {
 }
 
 function drawFinishedScreen(ctx, width, height, round, state) {
-  ctx.fillStyle = "rgba(14, 26, 30, 0.5)";
+  ctx.fillStyle = "rgba(18, 16, 34, 0.5)";
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = "center";
   ctx.font = "bold 66px Verdana, sans-serif";

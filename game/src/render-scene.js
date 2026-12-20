@@ -1,4 +1,4 @@
-// Chase-camera renderer: sunset sky, glittering sea, low-poly islands with
+// Chase-camera renderer: sunset sky, glittering sea, green islands with
 // lit runways, glowing target rings, clouds, rain and the storm bank. All
 // shapes are projected from the same 3D world the physics flies through.
 
@@ -52,10 +52,67 @@ export function drawScene(ctx, width, height, state, camera) {
   drawIslands(ctx, state, camera);
   drawRunways(ctx, state, camera, time);
   drawDecorations(ctx, state, camera, time);
+  drawAircraftShadow(ctx, state, camera);
   drawJobMarkers(ctx, state, camera, time);
   drawDrones(ctx, state, camera, time);
   if (state.crate) drawFallingPackage(ctx, state.crate, camera);
   if (storm > 0.22) drawRain(ctx, width, height, storm, time);
+  drawSpeedStreaks(ctx, width, height, state, time);
+  drawWarmVignette(ctx, width, height, storm);
+}
+
+// Soft blob shadow under the courier so altitude reads at a glance and
+// the plane sits in the world instead of floating over a backdrop.
+function drawAircraftShadow(ctx, state, camera) {
+  const { plane } = state;
+  const groundY = Math.max(0, terrainHeightAt(plane.x, plane.z));
+  const point = camera.project(plane.x, groundY + 1.5, plane.z);
+  if (!point) return;
+  const heightAbove = Math.max(0, plane.y - groundY);
+  const fade = Math.max(0.08, 0.42 - heightAbove / 900);
+  const radiusX = Math.max(14, point.scale * 34);
+  ctx.beginPath();
+  ctx.ellipse(point.x, point.y, radiusX, radiusX * 0.26, -camera.roll * 0.6, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(30, 16, 10, ${fade})`;
+  ctx.fill();
+}
+
+// Wind streaks rushing past the frame edges: speed you can see in a
+// still frame, kept away from the centre so the target stays readable.
+function drawSpeedStreaks(ctx, width, height, state, time) {
+  const speedFactor = Math.min(1, Math.max(0, (state.plane.speed - 34) / 42));
+  if (speedFactor <= 0.05 || state.screen !== "flying") return;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 26; i++) {
+    const seed = Math.sin(i * 127.1) * 43758.5453;
+    const frac = seed - Math.floor(seed);
+    const side = i % 2 === 0 ? -1 : 1;
+    const lane = frac * 0.92 + 0.04;
+    const travel = (time * (0.55 + frac * 0.5) + frac * 7) % 1;
+    const x = width / 2 + side * (width * (0.3 + travel * 0.24));
+    const y = height * lane + (lane - 0.5) * travel * height * 0.22;
+    const len = (26 + frac * 70) * speedFactor * (0.4 + travel);
+    ctx.strokeStyle = `rgba(255, 240, 214, ${0.16 * speedFactor * (1 - travel * 0.6)})`;
+    ctx.lineWidth = 2 + frac * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + side * len, y + (lane - 0.5) * len * 0.35);
+    ctx.stroke();
+  }
+}
+
+// Warm sunset grade with darker corners, so the HUD and the ring pop
+// against the scene in a small contact-sheet thumbnail.
+function drawWarmVignette(ctx, width, height, storm) {
+  const gradient = ctx.createRadialGradient(
+    width / 2, height * 0.46, height * 0.34,
+    width / 2, height * 0.52, height * 0.98,
+  );
+  gradient.addColorStop(0, "rgba(255, 170, 90, 0)");
+  gradient.addColorStop(0.72, `rgba(74, 32, 24, ${0.1 + storm * 0.08})`);
+  gradient.addColorStop(1, `rgba(26, 10, 18, ${0.34 + storm * 0.14})`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
 }
 
 function drawSky(ctx, width, height, camera, storm, time) {
@@ -98,7 +155,7 @@ function drawSky(ctx, width, height, camera, storm, time) {
 
   // Lightning flickers inside the storm bank.
   if (storm > 0.45 && Math.sin(time * 7.3) * Math.sin(time * 3.1 + 2) > 0.965) {
-    ctx.fillStyle = "rgba(220, 228, 255, 0.28)";
+    ctx.fillStyle = "rgba(255, 220, 180, 0.28)";
     ctx.fillRect(0, 0, width, height * 0.7);
   }
 }
@@ -179,7 +236,7 @@ function drawIslands(ctx, state, camera) {
         // Per-quad hash variation so the terrain reads as broken ground,
         // not one flat green carpet.
         const hash = Math.sin(quad[0].x * 12.9898 + quad[0].z * 78.233) * 43758.5453;
-        const variation = 0.9 + (hash - Math.floor(hash)) * 0.2;
+        const variation = 0.8 + (hash - Math.floor(hash)) * 0.38;
         polygons.push({ projected, depth, color: islandColor(avgHeight, quad[0].angle, island, variation) });
       }
     }
@@ -191,6 +248,10 @@ function drawIslands(ctx, state, camera) {
     ctx.closePath();
     ctx.fillStyle = polygon.color;
     ctx.fill();
+    // Faint contour seams so slopes read as shaped ground, not carpet.
+    ctx.strokeStyle = "rgba(34, 54, 28, 0.26)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
   drawShorelineFoam(ctx, state, camera);
 }
@@ -219,14 +280,15 @@ function drawShorelineFoam(ctx, state, camera) {
         else ctx.lineTo(point.x, point.y);
         ctx.lineWidth = Math.max(1, point.scale * widthScale);
       }
-      ctx.strokeStyle = `rgba(240, 250, 248, ${alpha})`;
+      ctx.strokeStyle = `rgba(255, 244, 220, ${alpha})`;
       ctx.stroke();
     }
   }
 }
 
 function islandColor(height, angle, island, variation = 1) {
-  // Faces turned toward the sun catch the last warm light.
+  // Faces turned toward the sun catch the last warm light; per-quad
+  // variation keeps the green terrain broken up, not a flat carpet.
   const sunFacing = (0.72 + 0.28 * Math.cos(angle - WORLD.sunAzimuth - Math.PI / 2)) * variation;
   let base;
   if (height < 5) base = [232, 201, 138];        // sand
@@ -450,9 +512,9 @@ function drawCumulus(ctx, x, y, size, cloud) {
   ctx.quadraticCurveTo(bumps[6].x, bumps[6].y, bumps[6].x, baseY);
   ctx.closePath();
   const gradient = ctx.createLinearGradient(0, y - size * 0.5, 0, baseY);
-  gradient.addColorStop(0, mixColor("#ffd9ae", "#565b74", cloud.dark));
-  gradient.addColorStop(0.55, mixColor("#e8a184", "#3a3f55", cloud.dark));
-  gradient.addColorStop(1, mixColor("#9a5f74", "#23263a", cloud.dark));
+  gradient.addColorStop(0, mixColor("#ffe3c0", "#4a4055", cloud.dark));
+  gradient.addColorStop(0.55, mixColor("#f7c8a0", "#3a3f55", cloud.dark));
+  gradient.addColorStop(1, mixColor("#c97e7a", "#23263a", cloud.dark));
   ctx.globalAlpha = 0.82;
   ctx.fillStyle = gradient;
   ctx.fill();
@@ -465,7 +527,7 @@ function drawCumulus(ctx, x, y, size, cloud) {
     const midY = (bumps[i].y + bumps[i + 1].y) / 2 - size * 0.09;
     ctx.quadraticCurveTo(bumps[i].x, bumps[i].y - size * 0.08, midX, midY);
   }
-  ctx.strokeStyle = cloud.dark > 0.5 ? "rgba(150, 160, 190, 0.45)" : "rgba(255, 232, 190, 0.8)";
+  ctx.strokeStyle = cloud.dark > 0.5 ? "rgba(200, 180, 200, 0.45)" : "rgba(255, 226, 180, 0.8)";
   ctx.lineWidth = Math.max(1.4, size * 0.022);
   ctx.stroke();
 }
@@ -503,7 +565,7 @@ function drawJobMarkers(ctx, state, camera, time) {
       ctx.fillRect(raft.x - 16 * s, raft.y - 4 * s, 32 * s, 6 * s);
       ctx.beginPath();
       ctx.arc(raft.x, raft.y - 16 * s, Math.max(2, 5 * s), 0, Math.PI * 2);
-      ctx.fillStyle = Math.sin(time * 6) > 0 ? "#ff5a3c" : "#ffb03c";
+      ctx.fillStyle = Math.sin(time * 6) > 0 ? "#ff4a6e" : "#ffd66e";
       ctx.fill();
     }
   }
@@ -527,20 +589,20 @@ function drawTargetRing(ctx, ring, camera, time, isNext) {
     points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
   };
-  // Outer glow, gold body, white-hot core: the ring must read at a glance.
+  // Outer glow, amber body, white-hot core: the ring must read at a glance.
   traceRing();
-  ctx.strokeStyle = isNext ? `rgba(255, 160, 60, ${0.4 * pulse})` : "rgba(120, 210, 200, 0.25)";
+  ctx.strokeStyle = isNext ? `rgba(255, 170, 90, ${0.4 * pulse})` : "rgba(160, 230, 220, 0.3)";
   ctx.lineWidth = Math.max(9, points[0].scale * 11);
   ctx.stroke();
   traceRing();
-  ctx.strokeStyle = isNext ? `rgba(255, 196, 80, ${pulse})` : "rgba(160, 230, 220, 0.6)";
+  ctx.strokeStyle = isNext ? `rgba(255, 214, 110, ${pulse})` : "rgba(160, 230, 220, 0.55)";
   ctx.lineWidth = Math.max(5, points[0].scale * 6);
   ctx.shadowColor = isNext ? "#ffb84d" : "transparent";
   ctx.shadowBlur = isNext ? 22 : 0;
   ctx.stroke();
   ctx.shadowBlur = 0;
   traceRing();
-  ctx.strokeStyle = isNext ? "rgba(255, 248, 225, 0.95)" : "rgba(220, 250, 245, 0.7)";
+  ctx.strokeStyle = isNext ? "rgba(255, 248, 230, 0.95)" : "rgba(230, 245, 240, 0.7)";
   ctx.lineWidth = Math.max(2, points[0].scale * 2.2);
   ctx.stroke();
   // Beacon lights around the rim.
@@ -549,7 +611,7 @@ function drawTargetRing(ctx, ring, camera, time, isNext) {
       const p = points[i * 5];
       ctx.beginPath();
       ctx.arc(p.x, p.y, Math.max(2.4, p.scale * 3), 0, Math.PI * 2);
-      ctx.fillStyle = Math.sin(time * 5 - i) > 0 ? "#fff3c4" : "#ff9a4d";
+      ctx.fillStyle = Math.sin(time * 5 - i) > 0 ? "#fff3c4" : "#ffb84d";
       ctx.shadowColor = "#ffb84d";
       ctx.shadowBlur = 12;
       ctx.fill();
